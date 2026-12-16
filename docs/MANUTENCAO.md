@@ -29,3 +29,14 @@ O patch de eSpeak NG deve manter quebras de linha LF em todas as plataformas. O 
 ## Verificação do cabeçalho PE x86
 
 O verificador compara a assinatura PE binária e lê o campo COFF Machine como inteiro little-endian. Exige `0x014c` em todos os executáveis e DLLs do alvo `win32-ia32`. Uma comparação anterior utilizava escapes duplicados e rejeitava inclusive cabeçalhos válidos. O log agora apresenta o valor encontrado. A alteração não modifica o CMake, o patch, as dependências ou o empacotamento dos outros alvos. O workflow anterior preservava apenas o log em caso de falha, portanto, na ausência do binário intermediário, execute novamente somente `win32-ia32`.
+
+
+## Consolidação de candidatos existentes
+
+O workflow manual **Consolidar candidatos Piper** recupera os artefatos das execuções #1 (Linux x64), #2 (macOS Intel), #4 (Windows x64) e #6 (Windows ia32). Os números são configuráveis. A seleção é validada pelo nome do artefato, identidade do manifesto e origem da execução, não apenas pelo número.
+
+Confere os SHA-256 externos, os arquivos declarados no manifesto, os cabeçalhos PE Windows, as versões e o patch fixado, e as receitas arquivadas em cada execução contra seu commit original. Preserva os quatro pacotes de fontes separadamente, inclusive as diferenças específicas de ia32, e registra a procedência. Não executa binários nem recompila.
+
+Cria somente o rascunho `piper-v1.9.0-spotdeck.1`. Se já existir um rascunho, não o substitua automaticamente. Os artefatos originais têm retenção de sete dias. A consolidação não aprova redistribuição, nem valida síntese ou assinaturas do catálogo do Core.
+
+Prepare os três pacotes locais com `export-local.py` conforme indicado acima. Não os publique nem os adicione ao Git. A revisão de fontes correspondentes completas (incluindo ONNX Runtime e fontes do ARM64 local), licenças das vozes, runtimes de plataforma e síntese continua obrigatória antes da distribuição.

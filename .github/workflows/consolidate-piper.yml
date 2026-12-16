@@ -1,0 +1,57 @@
+name: Consolidar candidatos Piper
+on:
+  workflow_dispatch:
+    inputs:
+      linux:
+        description: Execução Linux x64
+        required: true
+        default: '1'
+        type: string
+      mac_intel:
+        description: Execução macOS Intel
+        required: true
+        default: '2'
+        type: string
+      win_x64:
+        description: Execução Windows x64
+        required: true
+        default: '4'
+        type: string
+      win_ia32:
+        description: Execução Windows ia32
+        required: true
+        default: '6'
+        type: string
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: piper-consolidation
+  cancel-in-progress: false
+jobs:
+  consolidate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      PYTHONUNBUFFERED: '1'
+      GH_TOKEN: ${{ github.token }}
+      RUN_LINUX: ${{ inputs.linux }}
+      RUN_MAC_INTEL: ${{ inputs.mac_intel }}
+      RUN_WIN_X64: ${{ inputs.win_x64 }}
+      RUN_WIN_IA32: ${{ inputs.win_ia32 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recuperar e verificar candidatos e fontes
+        run: python piper/scripts/consolidate.py dist/piper-consolidated
+      - name: Criar rascunho sem publicar
+        run: |
+          TAG=piper-v1.9.0-spotdeck.1
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Já existe uma release para $TAG; não será alterada."; exit 1; fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "SpotDeck Piper 1.9.0-spotdeck.1 — candidatos" --notes "Quatro candidatos de CI e respectivas fontes de compilação, preservados sem recompilação. Não publicar: faltam ARM64 local, síntese com as vozes homologadas, fontes correspondentes completas e revisão de licenciamento." dist/piper-consolidated/*
