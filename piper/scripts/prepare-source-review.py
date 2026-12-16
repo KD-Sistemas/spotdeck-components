@@ -105,7 +105,7 @@ def fetch(url, path, expected):
                 while chunk := response.read(1024 * 1024):
                     output.write(chunk)
             if sha(partial, "sha1") != expected:
-                raise RuntimeError("SHA1 upstream divergente: " + url)
+                raise RuntimeError(f"SHA1 upstream divergente: {url}; esperado={expected}; recebido={sha(partial, 'sha1')}")
             partial.replace(path)
             return
         except Exception:
@@ -113,6 +113,39 @@ def fetch(url, path, expected):
             if attempt == 2:
                 raise
             time.sleep(2 ** attempt)
+
+def collect_eigen(url, dest, digest):
+    commit = "1d8b82b0740839c0de7f1242a3585e3390ff5f33"
+    if url != f"https://gitlab.com/libeigen/eigen/-/archive/{commit}/eigen-{commit}.zip" or digest != "5ea4d05e62d7f954a46b3213f9b2535bdd866803":
+        raise RuntimeError("Referência Eigen diferente da versão ONNX homologada")
+    errors = []
+    for remote in ("https://github.com/eigen-mirror/eigen.git", "https://gitlab.com/libeigen/eigen.git"):
+        with tempfile.TemporaryDirectory(dir=WORK) as temp:
+            checkout = pathlib.Path(temp)
+            try:
+                run("git", "init", checkout)
+                run("git", "-C", checkout, "-c", "fetch.fsckObjects=true", "fetch", "--depth=1", remote, commit)
+                actual = run("git", "-C", checkout, "rev-parse", "FETCH_HEAD", capture=True).strip()
+                if actual != commit:
+                    raise RuntimeError(f"Commit Eigen divergente: {actual}")
+                tree = run("git", "-C", checkout, "rev-parse", f"{commit}^{{tree}}", capture=True).strip()
+                run("git", "-C", checkout, "fsck", "--full", "--no-reflogs")
+                entries = run("git", "-C", checkout, "ls-tree", "-r", commit, capture=True)
+                if any(line.startswith("160000 ") for line in entries.splitlines()):
+                    raise RuntimeError("Submódulo Eigen não previsto")
+                partial = dest.with_suffix(".partial")
+                run("git", "-C", checkout, "archive", "--format=zip", f"--prefix=eigen-{commit}/", f"--output={partial}", commit)
+                with zipfile.ZipFile(partial) as archive:
+                    if archive.testzip() is not None or archive.comment.decode("ascii").strip() != commit:
+                        raise RuntimeError("Arquivo Eigen inválido")
+                partial.replace(dest)
+                return {"retrieval": "git archive de commit fixado", "git_url": remote,
+                        "git_commit": actual, "git_tree": tree, "archive_sha1": sha(dest, "sha1"),
+                        "original_archive_sha1_verified": sha(dest, "sha1") == digest}
+            except (OSError, RuntimeError, subprocess.CalledProcessError, zipfile.BadZipFile, UnicodeError) as exc:
+                dest.with_suffix(".partial").unlink(missing_ok=True)
+                errors.append(f"{remote}: {exc}")
+    raise RuntimeError("Não foi possível recuperar o commit Eigen: " + "; ".join(errors))
 
 def collect_sources():
     src = WORK / "onnxruntime"
@@ -133,6 +166,7 @@ def collect_sources():
     deps = WORK / "dependencies"
     deps.mkdir(exist_ok=True)
     inventory = []
+    errors = []
     omitted_providers = {"onnx_tensorrt", "cutlass", "composable_kernel", "directx_headers", "cudnn_frontend", "dawn"}
     for line in (src / "cmake/deps.txt").read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
@@ -151,9 +185,24 @@ def collect_sources():
                 raise RuntimeError("Formato de dependência não previsto: " + url)
             dest = deps / (name + suffix)
             print("Recuperando fonte:", name, flush=True)
-            fetch(url, dest, digest)
-            record.update(status="Incluída", file=dest.name, sha256=sha(dest), size=dest.stat().st_size)
+            try:
+                if name == "eigen":
+                    record.update(collect_eigen(url, dest, digest))
+                else:
+                    fetch(url, dest, digest)
+                    record["original_archive_sha1_verified"] = True
+                record.update(status="Incluída", file=dest.name, sha256=sha(dest), size=dest.stat().st_size)
+            except Exception as exc:
+                record.update(status="Falha na recuperação", error=str(exc))
+                errors.append(f"{name}: {exc}")
+                print(f"Falha na recuperação de {name}: {exc}", flush=True)
         inventory.append(record)
+    if errors:
+        jsonwrite(OUT / "source-collection-errors.json", {"dependencies": inventory, "errors": errors})
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as out:
+                out.write("\n## Falhas de coleta\n\n" + "\n".join(f"- {e}" for e in errors) + "\n")
+        raise RuntimeError("Dependências pendentes:\n" + "\n".join(errors))
     evidence = WORK / "evidence"
     evidence.mkdir(exist_ok=True)
     jsonwrite(evidence / "source-inventory.json", {"commit": ORT["commit"], "tree": tree,
@@ -169,6 +218,10 @@ def collect_sources():
         "As fontes dos demais componentes e receitas SpotDeck estão nos arquivos build-sources de cada plataforma.\n\n"
         "Os arquivos em dependencies/ mantêm seus formatos originais. Confira o inventário e "
         "posicione os arquivos conforme as URLs em cmake/deps.txt para usar o mecanismo mirror do CMake. "
+        "O Eigen foi recuperado do commit Git exato, não do ZIP mutável do GitLab. "
+        "O inventário preserva o SHA1 original e registra o commit, a árvore e os hashes do novo arquivo. "
+        "Em uma cópia de trabalho para reconstrução, use o arquivo Eigen recuperado e ajuste apenas "
+        "o SHA1 do Eigen para archive_sha1 do inventário; a árvore ONNX arquivada permanece original. "
         "Não foi efetuada reconstrução do ONNX, nem demonstrada equivalência bit a bit com o NuGet. "
         "A configuração upstream exata e a necessidade de fontes adicionais devem ser revisadas antes da publicação.\n",
         encoding="utf-8")
