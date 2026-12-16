@@ -2,7 +2,7 @@ name: Verificar síntese dos candidatos Piper
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   synthesis:
     strategy:
