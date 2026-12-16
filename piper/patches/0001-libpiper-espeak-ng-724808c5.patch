@@ -1,0 +1,34 @@
+From: SpotDeck (homologação)
+Date: 2026-12-05
+Subject: [PATCH] libpiper: pin espeak-ng to 724808c5 (same revision as the piper-tts 1.9.0 wheel)
+
+Base: OHF-Voice/piper1-gpl tag v1.9.0, commit 6383ff2c30fcae15d2a6a32aab6e9ebb5cd82d84.
+
+Motivo / reason:
+  libpiper v1.9.0 builds espeak-ng 212928b394a96e8fd2096616bfd54e17845c48f6
+  (2025-03-22), while the published piper-tts 1.9.0 Python wheel ships
+  espeak-ng 724808c5a83f9ef95fdd0db886ba7ba537ff224a (2026-04-03). Between the
+  two, espeak-ng commit 932fe546 ("Update Portuguese language") changed pt_list,
+  pt_rules, ph_portugal and pt-BR, so the native CLI produced different
+  phonemes/phoneme IDs (including tokens absent from training) for pt_BR voices.
+  This patch changes ONLY the GIT_TAG of the espeak_ng_external ExternalProject.
+  The upstream PATCH_COMMAND (compat headers, ph_kyrgyz) is kept unchanged.
+
+GPL-3.0 section 5(a) notice: this file was modified by SpotDeck (homologação)
+on 2026-12-05. File changed: libpiper/CMakeLists.txt (one line).
+
+Apply on top of 6383ff2c with:  git apply <this file>   or   patch -p1 < <this file>
+---
+diff --git a/libpiper/CMakeLists.txt b/libpiper/CMakeLists.txt
+index 6c2865f..fba4828 100644
+--- a/libpiper/CMakeLists.txt
++++ b/libpiper/CMakeLists.txt
+@@ -79,7 +79,7 @@ file(WRITE "${path}" "${content}")
+ 
+ ExternalProject_Add(espeak_ng_external
+     GIT_REPOSITORY https://github.com/espeak-ng/espeak-ng.git
+-    GIT_TAG 212928b394a96e8fd2096616bfd54e17845c48f6  # 2025-Mar-22
++    GIT_TAG 724808c5a83f9ef95fdd0db886ba7ba537ff224a  # 2026-Apr-03 (SpotDeck: = piper-tts 1.9.0 wheel)
+     PREFIX ${ESPEAKNG_BUILD_DIR}
+     PATCH_COMMAND ${CMAKE_COMMAND} -DESPEAKNG_SOURCE_DIR=<SOURCE_DIR> -P ${ESPEAKNG_PATCH_SCRIPT}
+     CMAKE_ARGS

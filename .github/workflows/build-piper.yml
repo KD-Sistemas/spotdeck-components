@@ -1,0 +1,54 @@
+name: Compilar Piper SpotDeck
+on:
+  workflow_dispatch:
+    inputs:
+      alvo:
+        description: Plataforma
+        required: true
+        type: choice
+        default: linux-x64
+        options:
+          - linux-x64
+          - darwin-x64
+          - win32-x64
+permissions:
+  contents: read
+concurrency:
+  group: piper-${{ inputs.alvo }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","darwin-x64":"macos-15-intel","win32-x64":"windows-2022"}')[inputs.alvo] }}
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Preparar ferramentas Linux
+        if: inputs.alvo == 'linux-x64'
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config file
+      - name: Preparar CMake e Ninja
+        run: python -m pip install cmake==4.5.1 ninja==1.13.2
+      - name: Compilar e empacotar candidato
+        run: python piper/scripts/build.py ${{ inputs.alvo }}
+      - name: Preservar candidato e fontes de compilação
+        uses: actions/upload-artifact@v4
+        with:
+          name: piper-candidate-${{ inputs.alvo }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preservar diagnóstico em caso de erro
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: piper-diagnostics-${{ inputs.alvo }}
+          path: work/build.log
+          if-no-files-found: warn
+          retention-days: 3

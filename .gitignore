@@ -1,0 +1,15 @@
+/work/
+/dist/
+/incoming/
+**/__pycache__/
+.DS_Store
+*.onnx
+*.nupkg
+*.tar.gz
+*.tgz
+*.zip
+*.pem
+*.key
+*.p12
+*.pfx
+.env
