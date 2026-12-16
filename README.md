@@ -7,7 +7,7 @@ O Player é distribuído separadamente. Os componentes conservam suas licenças 
 | Componente | Versão | Distribuição |
 | --- | --- | --- |
 | FFmpeg | 6.1.7-sd.1 | [Release existente](https://github.com/KD-Sistemas/spotdeck-ffmpeg/releases/tag/v6.1.7-sd.1) |
-| Piper | 1.9.0-spotdeck.1 | Em preparação; macOS ARM64 homologado localmente |
+| Piper | 1.9.0-spotdeck.1 | Síntese validada em cinco arquiteturas; distribuição em revisão |
 | Faber | 2026.11.12-75e913eb | Modelo homologado; publicação pendente |
 | Cadu | 2026.11.09-d5a662e3 | Modelo homologado; publicação pendente |
 
@@ -19,13 +19,13 @@ Executável independente para síntese local em português brasileiro. A receita
 
 | Plataforma | Situação |
 | --- | --- |
-| macOS ARM64 | Reaproveitar pacote existente |
-| macOS Intel | Compilação manual preparada |
-| Linux x64 | Compilação manual preparada |
-| Windows x64 | Compilação manual preparada |
-| Windows ia32 | Investigação; sem promessa de compatibilidade |
+| macOS ARM64 | Síntese validada na CI |
+| macOS Intel | Síntese validada na CI |
+| Linux x64 | Síntese validada na CI |
+| Windows x64 | Síntese validada na CI |
+| Windows ia32 | Síntese validada na CI via WOW64 |
 
-Os workflows geram candidatos para revisão, nunca publicam automaticamente. As vozes não precisam ser compiladas por arquitetura.
+Os cinco runtimes foram compilados e passaram pela síntese com Faber e Cadu na CI. A publicação está condicionada à revisão das fontes e licenças. O resultado Windows ia32 foi obtido em WOW64, não em Windows 32 bits nativo. Os workflows não publicam automaticamente. As vozes não precisam ser compiladas por arquitetura.
 
 ## Documentação
 

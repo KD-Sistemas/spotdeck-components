@@ -1,0 +1,25 @@
+name: Preparar fontes e revisão de distribuição Piper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: piper-distribution-draft
+  cancel-in-progress: false
+jobs:
+  sources:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Coletar fontes fixadas e revisar os pacotes existentes
+        run: python piper/scripts/prepare-source-review.py
