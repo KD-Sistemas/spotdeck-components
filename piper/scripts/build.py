@@ -117,9 +117,12 @@ if system == "Windows":
                 offset = struct.unpack("<I", stream.read(4))[0]
                 stream.seek(offset)
                 header = stream.read(6)
-            if header != b"PE\\x00\\x00\\x4c\\x01":
-                raise RuntimeError(f"Binário não é Windows x86: {binary}")
-            print(f"PE x86 validado: {binary.name}")
+            if len(header) != 6 or header[:4] != b"PE\x00\x00":
+                raise RuntimeError(f"Cabeçalho PE inválido: {binary}; bytes={header.hex()}")
+            pe_machine = struct.unpack("<H", header[4:6])[0]
+            if pe_machine != 0x014c:
+                raise RuntimeError(f"Binário não é Windows x86: {binary}; machine=0x{pe_machine:04x}; esperado=0x014c")
+            print(f"PE x86 validado: {binary.name}; machine=0x{pe_machine:04x}")
 elif system == "Darwin":
     for name in ("libpiper.dylib", "libonnxruntime.1.22.0.dylib"):
         copy(install / "lib" / name, bundle / name)

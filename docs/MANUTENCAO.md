@@ -25,3 +25,7 @@ Criar releases separadas por componente, somente após revisar as fontes e licen
 ## Integridade do patch em Windows
 
 O patch de eSpeak NG deve manter quebras de linha LF em todas as plataformas. O arquivo `.gitattributes` fixa esse formato no checkout, inclusive quando `core.autocrlf=true`. O script verifica o SHA-256 original antes de buscar as fontes e desativa `core.autocrlf` apenas no clone temporário do Piper. O hash em `piper/versions.json` e o conteúdo do patch homologado não mudam. Uma divergência continua interrompendo a compilação.
+
+## Verificação do cabeçalho PE x86
+
+O verificador compara a assinatura PE binária e lê o campo COFF Machine como inteiro little-endian. Exige `0x014c` em todos os executáveis e DLLs do alvo `win32-ia32`. Uma comparação anterior utilizava escapes duplicados e rejeitava inclusive cabeçalhos válidos. O log agora apresenta o valor encontrado. A alteração não modifica o CMake, o patch, as dependências ou o empacotamento dos outros alvos. O workflow anterior preservava apenas o log em caso de falha, portanto, na ausência do binário intermediário, execute novamente somente `win32-ia32`.
