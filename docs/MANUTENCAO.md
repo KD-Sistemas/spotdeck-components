@@ -40,3 +40,15 @@ Confere os SHA-256 externos, os arquivos declarados no manifesto, os cabeçalhos
 Cria somente o rascunho `piper-v1.9.0-spotdeck.1`. Se já existir um rascunho, não o substitua automaticamente. Os artefatos originais têm retenção de sete dias. A consolidação não aprova redistribuição, nem valida síntese ou assinaturas do catálogo do Core.
 
 Prepare os três pacotes locais com `export-local.py` conforme indicado acima. Não os publique nem os adicione ao Git. A revisão de fontes correspondentes completas (incluindo ONNX Runtime e fontes do ARM64 local), licenças das vozes, runtimes de plataforma e síntese continua obrigatória antes da distribuição.
+
+## Preparar distribuição em conjunto
+
+No Mac, com os três ZIPs e seus hashes já gerados em `dist/homologados`, execute:
+
+```bash
+python3 piper/scripts/prepare-distribution.py "$HOME/Developer/spotdeck-homologacao"
+```
+
+A saída `dist/release-local` contém os seis arquivos homologados e o pacote de fontes de compilação ARM64 com seu hash. Anexe os oito arquivos ao rascunho existente `piper-v1.9.0-spotdeck.1`, sem substituir os candidatos anteriores. Salve o rascunho, não publique. Execute **Verificar síntese dos candidatos Piper** uma única vez; as cinco variantes recuperam os ZIPs do rascunho e sintetizam Faber e Cadu, sem compilação. Windows ia32 é executado em WOW64, não em Windows de 32 bits nativo.
+
+A fonte principal do ONNX foi recuperada na homologação anterior, mas ainda requer inclusão e revisão dos submódulos e dependências correspondentes. Não considerar o pacote ARM64 de fontes de compilação como fonte GPL completa. A aprovação da síntese não autoriza publicação nem substitui a revisão de licenças de modelos e redistribuição MSVC. O catálogo assinado fica no Core.

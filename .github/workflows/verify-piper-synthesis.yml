@@ -1,0 +1,36 @@
+name: Verificar síntese dos candidatos Piper
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthesis:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-22.04
+          - target: darwin-x64
+            runner: macos-15-intel
+          - target: darwin-arm64
+            runner: macos-latest
+          - target: win32-x64
+            runner: windows-2022
+          - target: win32-ia32
+            runner: windows-2022
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verificar síntese com Faber e Cadu
+        run: python piper/scripts/verify-synthesis.py ${{ matrix.target }}
