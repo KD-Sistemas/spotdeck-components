@@ -21,3 +21,7 @@ Isso cria ZIPs locais para o ARM64, Faber e Cadu a partir dos manifestos existen
 ## Publicação
 
 Criar releases separadas por componente, somente após revisar as fontes e licenças. Manter intacta a release original do FFmpeg até migrar os links e hashes do Player. O catálogo assinado será preparado no Core existente, fora do repositório público; nunca versionar a chave de assinatura.
+
+## Integridade do patch em Windows
+
+O patch de eSpeak NG deve manter quebras de linha LF em todas as plataformas. O arquivo `.gitattributes` fixa esse formato no checkout, inclusive quando `core.autocrlf=true`. O script verifica o SHA-256 original antes de buscar as fontes e desativa `core.autocrlf` apenas no clone temporário do Piper. O hash em `piper/versions.json` e o conteúdo do patch homologado não mudam. Uma divergência continua interrompendo a compilação.

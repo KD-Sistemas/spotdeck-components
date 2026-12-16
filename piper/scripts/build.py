@@ -55,15 +55,18 @@ def copy(src, dst):
 def write(p, text):
     p.write_text(text, encoding="utf-8")
 
+patch = ROOT / "piper/patches/0001-libpiper-espeak-ng-724808c5.patch"
+patch_hash = sha(patch)
+if patch_hash != V["patch_sha256"]:
+    raise RuntimeError(f"Patch divergente: esperado {V['patch_sha256']}; recebido {patch_hash}. Confira .gitattributes e as quebras de linha LF.")
+print(f"Patch SHA-256 validado: {patch_hash}", flush=True)
 run("git", "init", src)
+run("git", "-C", src, "config", "core.autocrlf", "false")
 run("git", "-C", src, "remote", "add", "origin", V["piper"]["url"])
 run("git", "-C", src, "fetch", "--depth=1", "origin", V["piper"]["commit"])
 run("git", "-C", src, "checkout", "--detach", "FETCH_HEAD")
 if capture("git", "-C", src, "rev-parse", "HEAD") != V["piper"]["commit"]:
     raise RuntimeError("Commit Piper divergente")
-patch = ROOT / "piper/patches/0001-libpiper-espeak-ng-724808c5.patch"
-if sha(patch) != V["patch_sha256"]:
-    raise RuntimeError("Patch divergente")
 run("git", "-C", src, "apply", "--check", patch)
 run("git", "-C", src, "apply", patch)
 args = ["cmake", "-S", src / "libpiper", "-B", build, "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_INSTALL_PREFIX={install}", "-DCMAKE_INSTALL_LIBDIR=lib", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DPIPER_BUILD_TESTS=OFF", "-DONNXRUNTIME_VERSION=1.22.0", f"-DONNXRUNTIME_SHA256={V['onnxruntime']['sha256']}"]
