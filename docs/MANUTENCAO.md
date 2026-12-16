@@ -2,11 +2,11 @@
 
 ## Primeira rodada
 
-O workflow manual **Compilar Piper SpotDeck** recebe um alvo por execução: `linux-x64`, `darwin-x64` ou `win32-x64`. Começar por `linux-x64`, verificar o resultado e só então iniciar outra plataforma. Não há compilação automática no push, matriz completa ou publicação automática.
+O workflow manual **Compilar Piper SpotDeck** recebe um alvo por execução: `linux-x64`, `darwin-x64`, `win32-x64` ou `win32-ia32`. Começar por `linux-x64`, verificar o resultado e só então iniciar outra plataforma. Não há compilação automática no push, matriz completa ou publicação automática.
 
 Cada candidato contém um `spotdeck-component.json` no formato usado pelo Player e um pacote separado com fontes da compilação. O script confere commits, patch e NuGet, executa uma verificação básica de inicialização e registra dependências. Não substitui a validação de síntese com as vozes. Windows requer revisão da redistribuição app-local do runtime MSVC e de caminhos Unicode; Linux requer confirmação da glibc mínima, além do kernel; macOS requer avaliação de assinatura, quarentena e notarização. O `min_os_release` é provisório até homologação.
 
-O workflow **Investigar Piper Windows 32 bits** apenas verifica o conteúdo do NuGet 1.22.0. Não compila. Ainda é necessário adaptar CMake e dependências caso os arquivos estejam presentes.
+O workflow **Investigar Piper Windows 32 bits** apenas verifica o conteúdo do NuGet 1.22.0. Não compila. O diagnóstico encontrou os arquivos nativos x86. O alvo experimental `win32-ia32` usa o gerador Visual Studio com `-A Win32` e seleciona o RID `win-x86` do mesmo NuGet fixado por SHA-256. A adaptação CMake é aplicada exclusivamente nesse alvo, após o patch homologado, e registrada no diff das fontes de compilação. O empacotamento verifica os cabeçalhos PE do executável e das DLLs e usa `arch: ia32` no manifesto. O teste `--help` roda em Windows x64 (compatibilidade WOW64); não substitui síntese real com Faber/Cadu, avaliação de memória, dependências MSVC ou teste em Windows 32 bits nativo. Não publicar automaticamente.
 
 ## Reutilizar os três pacotes homologados
 

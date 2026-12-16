@@ -5,6 +5,7 @@ import pathlib
 import platform
 import shutil
 import subprocess
+import struct
 import sys
 import zipfile
 
@@ -12,7 +13,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 V = json.loads((ROOT / "piper/versions.json").read_text(encoding="utf-8"))
 TARGETS = {"linux-x64": ("Linux", "x86_64", "linux", "5.15.0", "linux-x64"),
            "darwin-x64": ("Darwin", "x86_64", "darwin", "22.4.0", "osx-x86_64"),
-           "win32-x64": ("Windows", "AMD64", "win32", "10.0.0", "win-x64")}
+           "win32-x64": ("Windows", "AMD64", "win32", "10.0.0", "win-x64"),
+           "win32-ia32": ("Windows", "AMD64", "win32", "10.0.0", "win-x86")}
 target = sys.argv[1]
 system, machine, os_id, min_os, ort_dir = TARGETS[target]
 if platform.system() != system or platform.machine().lower() != machine.lower():
@@ -69,9 +71,17 @@ if capture("git", "-C", src, "rev-parse", "HEAD") != V["piper"]["commit"]:
     raise RuntimeError("Commit Piper divergente")
 run("git", "-C", src, "apply", "--check", patch)
 run("git", "-C", src, "apply", patch)
+if target == "win32-ia32":
+    cmake_path = src / "libpiper/CMakeLists.txt"
+    cmake_text = cmake_path.read_text(encoding="utf-8")
+    anchor = 'set(ONNXRUNTIME_PREFIX "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")\n        set(ONNXRUNTIME_RID "win-x64")'
+    replacement = 'if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)\n            message(FATAL_ERROR "SpotDeck ia32 requires a 32-bit compiler target")\n        endif()\n        set(ONNXRUNTIME_PREFIX "onnxruntime-win-x86-${ONNXRUNTIME_VERSION}")\n        set(ONNXRUNTIME_RID "win-x86")'
+    if cmake_text.count(anchor) != 1:
+        raise RuntimeError("Seleção ONNX Windows divergente do código-fonte fixado")
+    cmake_path.write_text(cmake_text.replace(anchor, replacement, 1), encoding="utf-8", newline="\n")
 args = ["cmake", "-S", src / "libpiper", "-B", build, "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_INSTALL_PREFIX={install}", "-DCMAKE_INSTALL_LIBDIR=lib", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DPIPER_BUILD_TESTS=OFF", "-DONNXRUNTIME_VERSION=1.22.0", f"-DONNXRUNTIME_SHA256={V['onnxruntime']['sha256']}"]
 if system == "Windows":
-    args += ["-G", "Visual Studio 17 2022", "-A", "x64"]
+    args += ["-G", "Visual Studio 17 2022", "-A", "Win32" if target == "win32-ia32" else "x64"]
 elif system == "Darwin":
     args += ["-G", "Ninja", "-DCMAKE_OSX_ARCHITECTURES=x86_64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.3", "-DCMAKE_INSTALL_RPATH=@loader_path"]
     os.environ["MACOSX_DEPLOYMENT_TARGET"] = "13.3"
@@ -95,9 +105,21 @@ copy(install / "bin" / exe, bundle / exe)
 if system == "Windows":
     for f in (install / "bin").glob("*.dll"):
         copy(f, bundle / f.name)
-    for name in ("piper.dll", "onnxruntime.dll"):
+    for name in ("piper.dll", "onnxruntime.dll", "onnxruntime_providers_shared.dll") if target == "win32-ia32" else ("piper.dll", "onnxruntime.dll"):
         if not (bundle / name).is_file():
             raise RuntimeError(f"DLL ausente: {name}")
+    if target == "win32-ia32":
+        for binary in [bundle / exe, *sorted(bundle.glob("*.dll"))]:
+            with binary.open("rb") as stream:
+                if stream.read(2) != b"MZ":
+                    raise RuntimeError(f"Executável PE inválido: {binary}")
+                stream.seek(0x3c)
+                offset = struct.unpack("<I", stream.read(4))[0]
+                stream.seek(offset)
+                header = stream.read(6)
+            if header != b"PE\\x00\\x00\\x4c\\x01":
+                raise RuntimeError(f"Binário não é Windows x86: {binary}")
+            print(f"PE x86 validado: {binary.name}")
 elif system == "Darwin":
     for name in ("libpiper.dylib", "libonnxruntime.1.22.0.dylib"):
         copy(install / "lib" / name, bundle / name)
@@ -144,7 +166,7 @@ for f in sorted(bundle.rglob("*")):
         files.append({"path": f.relative_to(bundle).as_posix(), "size": f.stat().st_size, "sha256": sha(f), "executable": f.name == exe})
 if len({f["path"].lower() for f in files}) != len(files) or len(files) > 4096:
     raise RuntimeError("Manifesto incompatível com Player")
-manifest = {"schema": 1, "type": "runtime", "id": "piper", "version": V["version"], "engine": "piper", "platform": os_id, "arch": "x64", "min_os_release": min_os, "piper_version": "1.9.0", "espeak_ng_commit": V["espeak"]["commit"], "phoneme_types": ["espeak"], "executable": exe, "espeak_data_dir": "espeak-ng-data", "license": "GPL-3.0-or-later (agregado); ver NOTICE e licenses/", "notices": [f["path"] for f in files if f["path"] in ("COPYING", "NOTICE", "SOURCE.md") or f["path"].startswith("licenses/")], "source_reference": "SOURCE.md", "files": files}
+manifest = {"schema": 1, "type": "runtime", "id": "piper", "version": V["version"], "engine": "piper", "platform": os_id, "arch": "ia32" if target == "win32-ia32" else "x64", "min_os_release": min_os, "piper_version": "1.9.0", "espeak_ng_commit": V["espeak"]["commit"], "phoneme_types": ["espeak"], "executable": exe, "espeak_data_dir": "espeak-ng-data", "license": "GPL-3.0-or-later (agregado); ver NOTICE e licenses/", "notices": [f["path"] for f in files if f["path"] in ("COPYING", "NOTICE", "SOURCE.md") or f["path"].startswith("licenses/")], "source_reference": "SOURCE.md", "files": files}
 write(bundle / "spotdeck-component.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
 archive = dist / f"piper-{V['version']}-{target}-candidate.zip"
 with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as output:
